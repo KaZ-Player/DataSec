@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>DataSec Monitoring System</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f2f4f8;
+            margin: 0;
+            padding: 30px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: auto;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+        }
+
+        .box {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 0 15px rgba(0,0,0,0.15);
+        }
+
+        h2, h3 {
+            text-align: center;
+        }
+
+        input, select, button {
+            width: 100%;
+            padding: 12px;
+            margin-top: 10px;
+            font-size: 15px;
+            box-sizing: border-box;
+        }
+
+        button {
+            background: #1f2937;
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 6px;
+        }
+
+        button:hover {
+            background: #374151;
+        }
+
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            display: none;
+            line-height: 1.6;
+        }
+
+        .green {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .yellow {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .red {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .user-card {
+            border: 1px solid #ddd;
+            padding: 12px;
+            margin-top: 10px;
+            border-radius: 8px;
+            background: #fafafa;
+            line-height: 1.5;
+        }
+
+        .small-message {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 6px;
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <!-- LOGIN PANEL -->
+    <div class="box">
+        <h2>DataSec Login Monitor</h2>
+
+        <input type="text" id="username" placeholder="Enter username">
+        <input type="password" id="password" placeholder="Enter password">
+
+        <button onclick="login()">Login</button>
+
+        <div id="result" class="result"></div>
+    </div>
+
+    <!-- ADMIN PANEL -->
+    <div class="box">
+        <h2>Admin Panel</h2>
+
+        <input type="text" id="adminUsername" placeholder="Admin username">
+
+        <h3>Add User</h3>
+
+        <input type="text" id="newFullName" placeholder="Full name">
+        <input type="text" id="newAddress" placeholder="Address">
+        <input type="text" id="newPhone" placeholder="Phone number">
+        <input type="email" id="newEmail" placeholder="Email">
+        <input type="text" id="newUsername" placeholder="Username">
+        <input type="password" id="newPassword" placeholder="Password">
+
+        <select id="newRole">
+            <option value="USER">USER</option>
+            <option value="ADMIN">ADMIN</option>
+            <option value="ANALYST">ANALYST</option>
+        </select>
+
+        <button onclick="addUser()">Add User</button>
+        <div id="addUserMessage" class="small-message"></div>
+
+        <hr>
+
+        <h3>Unlock User</h3>
+
+        <input type="text" id="targetUsername" placeholder="Username to unlock">
+        <button onclick="unlockUser()">Unlock User</button>
+        <div id="unlockMessage" class="small-message"></div>
+
+        <hr>
+
+        <h3>Users</h3>
+
+        <button onclick="loadUsers()">Load Users</button>
+        <div id="usersList"></div>
+    </div>
+
+</div>
+
+<script>
+    const BASE_URL = "http://localhost:8080";
+
+    async function login() {
+        const username = document.getElementById("username").value;
+        const password = document.getElementById("password").value;
+        const resultBox = document.getElementById("result");
+
+        try {
+            const response = await fetch(`${BASE_URL}/events/login`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    username: username,
+                    password: password
+                })
+            });
+
+            if (!response.ok) {
+                const errorText = await response.text();
+                resultBox.style.display = "block";
+                resultBox.className = "result red";
+                resultBox.innerHTML = errorText;
+                return;
+            }
+
+            const data = await response.json();
+
+            resultBox.style.display = "block";
+
+            if (data.threatLevel === "GREEN") {
+                resultBox.className = "result green";
+            } else if (data.threatLevel === "YELLOW") {
+                resultBox.className = "result yellow";
+            } else {
+                resultBox.className = "result red";
+            }
+
+            resultBox.innerHTML = `
+                <b>Username:</b> ${data.username}<br>
+                <b>Action:</b> ${data.action}<br>
+                <b>Threat Level:</b> ${data.threatLevel}<br>
+                <b>Status:</b> ${data.status}<br>
+                <b>Message:</b> ${data.message}<br>
+                <b>Time:</b> ${data.eventTime}
+            `;
+
+        } catch (error) {
+            resultBox.style.display = "block";
+            resultBox.className = "result red";
+            resultBox.innerHTML = "Cannot connect to Spring Boot server.";
+        }
+    }
+
+    async function addUser() {
+        const messageBox = document.getElementById("addUserMessage");
+
+        const user = {
+            fullName: document.getElementById("newFullName").value,
+            address: document.getElementById("newAddress").value,
+            phoneNumber: document.getElementById("newPhone").value,
+            email: document.getElementById("newEmail").value,
+            username: document.getElementById("newUsername").value,
+            password: document.getElementById("newPassword").value,
+            role: document.getElementById("newRole").value
+        };
+
+        try {
+            const response = await fetch(`${BASE_URL}/users`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(user)
+            });
+
+            messageBox.style.display = "block";
+
+            if (response.ok) {
+                messageBox.className = "small-message green";
+                messageBox.innerHTML = "User added successfully.";
+                clearAddUserForm();
+                loadUsers();
+            } else {
+                const errorText = await response.text();
+                messageBox.className = "small-message red";
+                messageBox.innerHTML = errorText;
+            }
+
+        } catch (error) {
+            messageBox.style.display = "block";
+            messageBox.className = "small-message red";
+            messageBox.innerHTML = "Cannot connect to Spring Boot server.";
+        }
+    }
+
+    async function unlockUser() {
+        const adminUsername = document.getElementById("adminUsername").value;
+        const targetUsername = document.getElementById("targetUsername").value;
+        const messageBox = document.getElementById("unlockMessage");
+
+        try {
+            const response = await fetch(
+                `${BASE_URL}/users/admin/${adminUsername}/unlock/${targetUsername}`,
+                {
+                    method: "PUT"
+                }
+            );
+
+            messageBox.style.display = "block";
+
+            if (response.ok) {
+                messageBox.className = "small-message green";
+                messageBox.innerHTML = `User ${targetUsername} unlocked successfully.`;
+                loadUsers();
+            } else {
+                const errorText = await response.text();
+                messageBox.className = "small-message red";
+                messageBox.innerHTML = errorText;
+            }
+
+        } catch (error) {
+            messageBox.style.display = "block";
+            messageBox.className = "small-message red";
+            messageBox.innerHTML = "Cannot connect to Spring Boot server.";
+        }
+    }
+
+    async function loadUsers() {
+        const usersList = document.getElementById("usersList");
+
+        try {
+            const response = await fetch(`${BASE_URL}/users`);
+
+            if (!response.ok) {
+                usersList.innerHTML = "Cannot load users.";
+                return;
+            }
+
+            const users = await response.json();
+            usersList.innerHTML = "";
+
+            users.forEach(user => {
+                usersList.innerHTML += `
+                    <div class="user-card">
+                        <b>${user.fullName}</b><br>
+                        <b>Username:</b> ${user.username}<br>
+                        <b>Email:</b> ${user.email}<br>
+                        <b>Phone:</b> ${user.phoneNumber}<br>
+                        <b>Address:</b> ${user.address}<br>
+                        <b>Role:</b> ${user.role}<br>
+                        <b>Blocked:</b> ${user.blocked}<br>
+                        <b>Failed Attempts:</b> ${user.failedAttempts}
+                    </div>
+                `;
+            });
+
+        } catch (error) {
+            usersList.innerHTML = "Cannot connect to Spring Boot server.";
+        }
+    }
+
+    function clearAddUserForm() {
+        document.getElementById("newFullName").value = "";
+        document.getElementById("newAddress").value = "";
+        document.getElementById("newPhone").value = "";
+        document.getElementById("newEmail").value = "";
+        document.getElementById("newUsername").value = "";
+        document.getElementById("newPassword").value = "";
+        document.getElementById("newRole").value = "USER";
+    }
+</script>
+
+</body>
+</html>
